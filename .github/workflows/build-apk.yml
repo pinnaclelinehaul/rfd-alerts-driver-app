@@ -1,0 +1,185 @@
+name: Build RFD Alerts APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Flutter app
+        run: |
+          flutter create . --project-name rfd_alerts_driver_app --org au.com.pinnaclelinehaul
+
+      - name: Replace starter app with RFD shell
+        run: |
+          cat > lib/main.dart <<'EOF'
+          import 'package:flutter/material.dart';
+
+          void main() {
+            runApp(const RfdAlertsApp());
+          }
+
+          class RfdAlertsApp extends StatelessWidget {
+            const RfdAlertsApp({super.key});
+
+            @override
+            Widget build(BuildContext context) {
+              return MaterialApp(
+                debugShowCheckedModeBanner: false,
+                title: 'RFD Alerts',
+                theme: ThemeData(
+                  brightness: Brightness.dark,
+                  scaffoldBackgroundColor: const Color(0xFF07090C),
+                  colorScheme: ColorScheme.fromSeed(
+                    seedColor: const Color(0xFFE50914),
+                    brightness: Brightness.dark,
+                  ),
+                  useMaterial3: true,
+                ),
+                home: const RfdHomeShell(),
+              );
+            }
+          }
+
+          class RfdHomeShell extends StatefulWidget {
+            const RfdHomeShell({super.key});
+
+            @override
+            State<RfdHomeShell> createState() => _RfdHomeShellState();
+          }
+
+          class _RfdHomeShellState extends State<RfdHomeShell> {
+            int index = 0;
+
+            final screens = const [
+              RfdScreen(title: 'Home Dashboard', subtitle: 'Driver overview, route status, weather, and active alerts.'),
+              RfdScreen(title: 'Map Live View', subtitle: 'Route-aware incident map and road intelligence view.'),
+              RfdScreen(title: 'Alerts', subtitle: 'Critical, high, medium, low, and info road alerts.'),
+              RfdScreen(title: 'Jobs', subtitle: 'Transport, recovery, and relocation workflow placeholder.'),
+              RfdScreen(title: 'More', subtitle: 'Vehicle profile, offline mode, settings, support, and documents.'),
+            ];
+
+            @override
+            Widget build(BuildContext context) {
+              return Scaffold(
+                appBar: AppBar(
+                  backgroundColor: const Color(0xFF0B0D10),
+                  title: const Text('RFD Alerts Driver App V1'),
+                ),
+                body: screens[index],
+                bottomNavigationBar: NavigationBar(
+                  backgroundColor: const Color(0xFF0B0D10),
+                  indicatorColor: const Color(0xFFE50914),
+                  selectedIndex: index,
+                  onDestinationSelected: (value) {
+                    setState(() => index = value);
+                  },
+                  destinations: const [
+                    NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+                    NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
+                    NavigationDestination(icon: Icon(Icons.warning_amber_outlined), selectedIcon: Icon(Icons.warning), label: 'Alerts'),
+                    NavigationDestination(icon: Icon(Icons.work_outline), selectedIcon: Icon(Icons.work), label: 'Jobs'),
+                    NavigationDestination(icon: Icon(Icons.apps_outlined), selectedIcon: Icon(Icons.apps), label: 'More'),
+                  ],
+                ),
+              );
+            }
+          }
+
+          class RfdScreen extends StatelessWidget {
+            final String title;
+            final String subtitle;
+
+            const RfdScreen({
+              super.key,
+              required this.title,
+              required this.subtitle,
+            });
+
+            @override
+            Widget build(BuildContext context) {
+              return Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF11151B),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Color(0xFFE50914)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'REAL-TIME FREIGHT & INCIDENT INTELLIGENCE',
+                            style: TextStyle(
+                              color: Color(0xFFE50914),
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            subtitle,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: Color(0xFFB8C0CC),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Milestone 1: Runnable Driver Shell',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'This confirms the RFD Alerts app shell, theme, navigation, and Android build pipeline are alive.',
+                      style: TextStyle(
+                        color: Color(0xFFB8C0CC),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+          }
+          EOF
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rfd-alerts-driver-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
